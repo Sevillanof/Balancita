@@ -1576,6 +1576,13 @@ export class FuturesMarketStore {
          ) AS revision_rank
          FROM paper_futures_official_candles
          WHERE product_id=? AND interval_ms=? AND known_at<=?
+           AND bucket_start>=COALESCE((
+             SELECT MIN(bucket_start) FROM (
+               SELECT DISTINCT bucket_start FROM paper_futures_official_candles
+               WHERE product_id=? AND interval_ms=? AND known_at<=?
+               ORDER BY bucket_start DESC LIMIT ?
+             )
+           ), 0)
        )
        SELECT * FROM (
          SELECT * FROM known WHERE revision_rank=1
@@ -1585,6 +1592,10 @@ export class FuturesMarketStore {
       product(productId),
       time(intervalMs, 'official interval'),
       time(knownAtCutoff, 'knownAtCutoff'),
+      product(productId),
+      time(intervalMs, 'official interval'),
+      time(knownAtCutoff, 'knownAtCutoff'),
+      limit,
       limit,
     ) as RecordValue[]
     return rows.map(officialRow)
@@ -1610,6 +1621,13 @@ export class FuturesMarketStore {
          ) AS revision_rank
          FROM paper_futures_official_candles
          WHERE product_id=? AND interval_ms=? AND bucket_start<?
+           AND bucket_start>=COALESCE((
+             SELECT MIN(bucket_start) FROM (
+               SELECT DISTINCT bucket_start FROM paper_futures_official_candles
+               WHERE product_id=? AND interval_ms=? AND bucket_start<?
+               ORDER BY bucket_start DESC LIMIT ?
+             )
+           ), 0)
        )
        SELECT * FROM (
          SELECT * FROM known WHERE revision_rank=1
@@ -1619,6 +1637,10 @@ export class FuturesMarketStore {
       product(productId),
       time(intervalMs, 'official interval'),
       time(beforeBucket, 'official before'),
+      product(productId),
+      time(intervalMs, 'official interval'),
+      time(beforeBucket, 'official before'),
+      limit,
       limit,
     ) as RecordValue[]
     return rows.map(officialRow)
