@@ -676,13 +676,21 @@ describe('lifecycleView · paso Auditor', () => {
 
     it('shows the half bet in neutral inside the Entrada step', () => {
       const neutral = rowsOf({
-        reglas: { media_apuesta_neutro: true, tendencia: 'neutro', tamano_factor: 0.5 },
+        reglas: {
+          media_apuesta_neutro: true,
+          tendencia: 'neutro',
+          tamano_factor: 0.5,
+        },
       })
       expect(neutral['½ Media apuesta en neutro']).toBe(
         'tendencia neutro · entra con la mitad',
       )
       const up = rowsOf({
-        reglas: { media_apuesta_neutro: true, tendencia: 'alcista', tamano_factor: 1 },
+        reglas: {
+          media_apuesta_neutro: true,
+          tendencia: 'alcista',
+          tamano_factor: 1,
+        },
       })
       expect(up['½ Media apuesta en neutro']).toBe(
         'tendencia alcista · tamaño completo',
