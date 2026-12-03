@@ -45,6 +45,7 @@ PERILLAS_PERMITIDAS = {
     "rebotes.salida_min": ("int", 5, 2880),
     "rebotes.enfriamiento_min": ("int", 0, 2880),
     "reglas_maestro.no_vender_subida_30d": ("onoff", None, None),   # regla A: sin ventas si ETH subió 10 % o más en 30 días (valores fijos)
+    "reglas_maestro.media_apuesta_neutro": ("onoff", None, None),   # regla C: mitad del tamaño con la tendencia D1 en neutro (valores fijos)
     "reglas_maestro.sumar_lugares_60min": ("onoff", None, None),    # regla B: 2.º y 3.er lugar con la señal fuerte, a 60 min del anterior
 }
 # Reglas de inversión FIJAS (usuario, 2026-11-06: «El backtest debe invertir igual que la Terminal, esas reglas no cambian»): cuánto se

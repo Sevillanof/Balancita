@@ -86,6 +86,10 @@ const META: Record<string, Meta> = {
     etiqueta: 'Sumar 2.º y 3.er lugar si la señal sigue fuerte (60 min)',
     grupo: 'Entradas',
   },
+  'reglas_maestro.media_apuesta_neutro': {
+    etiqueta: 'Media apuesta si la tendencia está en neutro',
+    grupo: 'Entradas',
+  },
   'rebotes.caida_pct': {
     etiqueta: 'Caída que dispara',
     grupo: 'Rebotes',
