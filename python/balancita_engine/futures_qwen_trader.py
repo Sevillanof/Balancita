@@ -60,6 +60,7 @@ from . import futures_llm_decisions as llm
 from . import futures_qwen_funding as exact_funding
 from . import futures_qwen_posiciones as posiciones
 from . import futures_qwen_reglas as reglas
+from . import futures_qwen_entrada_maker as entrada_maker
 from . import futures_book_execution as book_execution
 from . import futures_maker_exit as maker_exit
 from .futures_costs import COST_MODEL_VERSION, entry_fill, exit_fill, fee_rate, round_trip_cost_bps, side_impact_bps
@@ -348,7 +349,7 @@ class FundingLine:
 class Position:
     __slots__ = ("side", "entry_ms", "entry_ref", "entry_px", "qty", "stop_px", "stop_pct", "max_hold_ms", "entry_p",
                  "entry_reason", "trade_no", "mfe_bp", "mae_bp", "notional_usd", "funding_model", "entry_execution",
-                 "exit_plan", "news_armed", "fill_ms")
+                 "exit_plan", "news_armed", "fill_ms", "entry_maker")
 
     def __init__(self, **kwargs):
         for name in self.__slots__:
@@ -396,8 +397,11 @@ def settle(product, position, ref_price, reason, end_ms, funding, notional=D(100
             gross = execution.notional - entry_value if long else entry_value - execution.notional
         else:
             px = exit_fill(D(repr(float(ref_price))), position.side, product, "target" if maker_exit else reason)
+            entry_fee = fee_rate("maker") if position.entry_maker else fee_rate("taker")      # entrada maker: comisión maker en esa pata
             if maker_exit:        # waiting limit order filled at its level: no impact, maker fee on the exit leg only
-                fees = position.entry_px * position.qty * fee_rate("taker") + px * position.qty * fee_rate("maker")
+                fees = position.entry_px * position.qty * entry_fee + px * position.qty * fee_rate("maker")
+            elif position.entry_maker:
+                fees = position.entry_px * position.qty * entry_fee + px * position.qty * fee_rate("taker")
             else:
                 fees = (position.entry_px + px) * position.qty * fee_rate("taker")
             gross = (px - position.entry_px) * position.qty if long else (position.entry_px - px) * position.qty
@@ -679,6 +683,13 @@ class Trader:
         if self.reglas["C"] and analista.sizes_of(cfg) is None:
             raise TraderError("reglas_maestro.media_apuesta_neutro: lee los 80 días de historia del analista de movimiento (analista.modo no puede ser apagado).")
         self._tendencia = None            # tendencia D1 (regla C), armada con la historia del analista de movimiento
+        try:
+            self.entry_maker = entrada_maker.settings(cfg)
+        except ValueError as error:
+            raise TraderError(str(error)) from error
+        if self.entry_maker is not None and (self.max_positions == 1 or cfg.get("decide_by") != "formula" or cfg.get("execution")):
+            raise TraderError("entrada_maker: necesita varias posiciones, decide_by formula y entrada por velas (sin libro).")
+        self.pending_entry = None         # orden de entrada maker esperando (dict JSON), o None
         self.rebote_last_ms = None        # last episode of the rebound expert (its 4 h rest counts from here)
         self.rebote_retry_ms = None       # edge of an episode whose buy failed for a passing reason: retried while the drop lasts
         self.prev_entry_side = 0          # side of the maestro's entry signal at the previous look (+1 / -1 / 0): episode edge
@@ -727,7 +738,8 @@ class Trader:
             self.extra_positions = [other for other in self.extra_positions if other is not position]
 
     def committed_usd(self):
-        return sum((p.notional_usd or D(0) for p in self.positions), D(0))
+        waiting = D(self.pending_entry["notional"]) if self.pending_entry is not None else D(0)      # la orden maker reserva su saldo
+        return sum((p.notional_usd or D(0) for p in self.positions), waiting)
 
     def entry_block(self, t_ms, side, *, origin="maestro", reversal=False):
         """Why a NEW position cannot open now: ``(text, kind)``, or ``None`` when it can. One place: the old rule (flat). Several:
@@ -736,6 +748,8 @@ class Trader:
         open_now = self.positions
         if self.max_positions == 1:
             return None if not open_now else ("ya hay una posición abierta", "posicion_abierta")
+        if self.pending_entry is not None:
+            return "hay una orden de entrada maker esperando", entrada_maker.KIND_PENDIENTE
         if len(open_now) >= self.max_positions:
             return "ya están ocupados los {} lugares".format(self.max_positions), "lugares_ocupados"
         if self.cfg.get("cuenta") == "entera" and self.notional - self.committed_usd() <= 0:
@@ -1107,6 +1121,8 @@ class Trader:
         events = []
         self.opened_this_look = self.closed_this_look = False
         self.look_audit = None
+        if self.pending_entry is not None and self.data_gap_ms is None:
+            events += self._service_pending(t_ms)
         if self.position is not None:
             try:
                 events += self._guardrails(t_ms)
@@ -1158,6 +1174,53 @@ class Trader:
                     return events + [{"type": "skipped", "t_ms": t_ms, "wake": ["noticia_fuerte"],
                                       "kind": skip.kind, "detail": skip.detail}]
         return None
+
+    def _service_pending(self, t_ms):
+        """La orden de entrada maker que espera: se llena si esta vela atraviesa su precio; si pasó la espera, respaldo a mercado o se cancela."""
+        order = self.pending_entry
+        if order is None or t_ms <= order["t0"]:
+            return []
+        limit = float(order["limit"])
+        if entrada_maker.reached(order["side"], limit, self.h[-1], self.l[-1]):
+            return self._fill_pending(t_ms, "maker", limit)
+        if t_ms - order["t0"] >= self.entry_maker["espera_min"] * MINUTE_MS:
+            if self.entry_maker["respaldo"] == "mercado":
+                return self._fill_pending(t_ms, "mercado", self.c[-1])
+            self.pending_entry = None
+            return [{"type": "entrada_maker", "t_ms": t_ms, "estado": "cancelada", "limite": order["limit"],
+                     "espera_min": (t_ms - order["t0"]) // MINUTE_MS}]
+        return []
+
+    def _fill_pending(self, t_ms, how, ref):
+        order, self.pending_entry = self.pending_entry, None
+        side, long = order["side"], order["side"] == "LONG"
+        guard = self.cfg["guardrails"]
+        entry = D(repr(float(ref))) if how == "maker" else entry_fill(D(repr(float(ref))), side, self.product)
+        notional = D(order["notional"])
+        if self.cfg.get("cuenta") == "entera":
+            free = self.notional - self.committed_usd()
+            if free <= 0:
+                return [{"type": "entrada_maker", "t_ms": t_ms, "estado": "cancelada", "limite": order["limit"],
+                         "motivo": "saldo_insuficiente", "espera_min": (t_ms - order["t0"]) // MINUTE_MS}]
+            with localcontext() as ctx:
+                ctx.rounding = ROUND_DOWN
+                notional = min(notional, free / (1 + fee_rate("taker")))
+        with localcontext() as ctx:
+            ctx.rounding = ROUND_DOWN
+            qty = notional / entry
+        stop_pct = order["stop_pct"]
+        stop_px = None if stop_pct is None else float(ref) * (1 - stop_pct if long else 1 + stop_pct)
+        self.last_open_ms = t_ms
+        self.trade_seq += 1
+        self.opened_this_look = True
+        position = Position(
+            side=side, entry_ms=t_ms, entry_ref=float(ref), entry_px=entry, qty=qty, stop_px=stop_px, stop_pct=stop_pct,
+            max_hold_ms=None if guard["max_hold_min"] is None else guard["max_hold_min"] * MINUTE_MS, entry_p=order["entry_p"],
+            entry_reason=order["entry_reason"], trade_no=self.trade_seq, mfe_bp=0.0, mae_bp=0.0, notional_usd=notional,
+            funding_model=order["funding_model"], entry_maker=how == "maker")
+        self._add_position(position)
+        return [{"type": "entrada_maker", "t_ms": t_ms, "estado": "llena" if how == "maker" else "mercado", "trade_no": position.trade_no,
+                 "limite": order["limit"], "precio": str(entry), "espera_min": (t_ms - order["t0"]) // MINUTE_MS}]
 
     def _guardrails(self, t_ms):
         """Stop and time limit of EVERY open position. If one cannot be priced after others already closed, those closes are kept
@@ -1362,7 +1425,7 @@ class Trader:
             if now >= expires_at_ms:
                 raise WakeSkipped("noticia_vencida", "La noticia venció antes de poder ejecutar la decisión.")
 
-    def _open(self, t_ms, side, probability, reason, *, expires_at_ms=None, reversal=False) -> Position:
+    def _open(self, t_ms, side, probability, reason, *, expires_at_ms=None, reversal=False, maker=False) -> Optional[Position]:
         if self.entry_check is not None:
             self.entry_check()
         self._check_execution_deadline(t_ms, expires_at_ms)
@@ -1407,6 +1470,13 @@ class Trader:
                 qty = notional / entry
         else:
             qty = notional / entry
+        if maker and self.entry_maker is not None:
+            # Entrada maker: la orden queda esperando al cierre de esta vela; la posición nace cuando se llena (o con el respaldo).
+            self.pending_entry = {"side": side, "t0": t_ms, "limit": repr(last), "entry_p": probability, "entry_reason": reason,
+                                  "notional": str(notional), "stop_pct": stop_pct, "funding_model": funding_model}
+            self.opened_this_look = True
+            self.last_open_ms = t_ms
+            return None
         execution, fill_ms = None, None
         if self.cfg.get("execution"):
             if self.book_execution is None:
@@ -1690,7 +1760,13 @@ class Trader:
         if action == "CERRAR" and self.execution_check is not None:
             self.execution_check()
         if action in ("LARGO", "CORTO"):
-            position = self._open(t_ms, "LONG" if action == "LARGO" else "SHORT", readings["portero_p"], "formula")
+            position = self._open(t_ms, "LONG" if action == "LARGO" else "SHORT", readings["portero_p"], "formula", maker=True)
+            if position is None:                    # entrada maker: la orden espera, el lugar y el saldo quedan reservados
+                event["trade_no"] = None
+                event["formula"]["entrada_maker"] = {"estado": "esperando", "limite": self.pending_entry["limit"],
+                                                      "espera_min": self.entry_maker["espera_min"], "respaldo": self.entry_maker["respaldo"]}
+                event["formula"]["posiciones"] = self.positions_summary()
+                return [event]
             if not readings.get("portero_si") and readings.get("portero_direccion") is None and readings.get("noticias_si"):
                 position.news_armed = True          # entró por noticia con el maestro fuerte: rige el cierre de 12 h
             event["trade_no"] = position.trade_no
@@ -1777,13 +1853,17 @@ class Trader:
 
     def memo(self):
         """What a restart needs besides the open positions: the episode edge of the maestro and the rebound expert's rest."""
-        return {"prev_entry_side": self.prev_entry_side, "rebote_last_ms": self.rebote_last_ms,
-                "rebote_retry_ms": self.rebote_retry_ms}
+        out = {"prev_entry_side": self.prev_entry_side, "rebote_last_ms": self.rebote_last_ms,
+               "rebote_retry_ms": self.rebote_retry_ms}
+        if self.pending_entry is not None:                     # la orden maker que espera sobrevive a un reinicio
+            out["entrada_pendiente"] = self.pending_entry
+        return out
 
     def load_memo(self, memo):
         self.prev_entry_side = int(memo.get("prev_entry_side") or 0)
         self.rebote_last_ms = memo.get("rebote_last_ms")
         self.rebote_retry_ms = memo.get("rebote_retry_ms")
+        self.pending_entry = memo.get("entrada_pendiente") if self.entry_maker is not None else None
 
     def _arm_news_watch(self, readings, position=None):
         """Estado del cierre de 12 h de una operación por noticia: ``None`` si no es de noticia; ``True`` cuando el maestro

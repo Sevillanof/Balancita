@@ -334,6 +334,8 @@ def position_to_json(position):
         body["notional_usd"] = str(position.notional_usd)
     if position.news_armed is not None:
         body["news_armed"] = position.news_armed
+    if position.entry_maker:
+        body["entry_maker"] = True                     # entrada maker: comisión maker en la pata de entrada
     if position.fill_ms is not None:
         body["fill_ms"] = position.fill_ms             # book execution: entry_ms is the look that decided, this is when it filled
     if position.entry_execution is not None:
@@ -1449,6 +1451,9 @@ class LiveOperator:
                     self._record_decision(product, event, meta, now)
                 elif kind == "exit_plan":
                     self._log_exit_plan(product, event)
+                elif kind == "entrada_maker":
+                    self.log("{} {}: entrada maker {} (espera {} min, orden a {}).".format(
+                        _hhmm(event["t_ms"]), product, event["estado"], event["espera_min"], event["limite"]))
                 elif kind == "rebote":
                     self.store.put_rebote(product, event, now)
                     self._log_rebote(product, event)
