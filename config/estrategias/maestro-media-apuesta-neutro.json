@@ -1,0 +1,11 @@
+{
+ "id": "maestro-media-apuesta-neutro",
+ "nombre": "Maestro: media apuesta en neutro",
+ "descripcion": "La Terminal activa entrando con la mitad del tamaño cuando la tendencia de ETH (D1) está en neutro (regla C, 3-dic).",
+ "base_config_hash": "37f572a841d35a7b7a8d01569378c508c6bcd9c8a4a6a2adb96e5d1097eade07",
+ "cambios": {
+  "reglas_maestro": {
+   "media_apuesta_neutro": "prendido"
+  }
+ }
+}

@@ -185,6 +185,17 @@ function masterRulesRows(
       label: '＋ Sumar lugares',
       value: `prendida · 2.º y 3.º a ${num(rules.separacion_min) ?? 60} min del anterior`,
     })
+  if (rules.media_apuesta_neutro === true) {
+    const trend = typeof rules.tendencia === 'string' ? rules.tendencia : null
+    const factor = num(rules.tamano_factor)
+    rows.push({
+      label: '½ Media apuesta en neutro',
+      value:
+        trend === null
+          ? 'prendida · sin datos de tendencia: tamaño completo'
+          : `tendencia ${trend} · ${factor !== null && factor < 1 ? 'entra con la mitad' : 'tamaño completo'}`,
+    })
+  }
   return rows
 }
 
