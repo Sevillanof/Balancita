@@ -205,10 +205,6 @@
   "state_variant": 3,
   "runtime": {
     "opinion_enabled": false,
-    "pending_config": {
-      "path": "qwen-live-reglas.json",
-      "sha256": "b1255d4ace19ccac5e65d022b6a19b849ea4c3a41d4088c36c5efb599636dc6a"
-    },
     "concurrent_orders": true,
     "skip_entry_reason": true
   },
