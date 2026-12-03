@@ -11,10 +11,11 @@ from test_futures_qwen_posiciones import BAR, MIN, Market, config, decisions, op
 DAY = qt.DAY_MS
 
 
-def reglas_config(a="apagado", b="apagado", places=3):
+def reglas_config(a="apagado", b="apagado", places=3, c="apagado"):
     cfg = config(places)
     cfg["analista"] = {"modo": "fuerte"}
-    cfg["reglas_maestro"] = {"no_vender_subida_30d": a, "sumar_lugares_60min": b}
+    cfg["reglas_maestro"] = {"no_vender_subida_30d": a, "sumar_lugares_60min": b,
+                             "media_apuesta_neutro": c}
     return cfg
 
 
@@ -33,8 +34,8 @@ def market(cfg, past=None):
 
 class SettingsTests(unittest.TestCase):
     def test_off_by_default_and_validation(self):
-        self.assertEqual(reglas.settings({}), {"A": False, "B": False})
-        self.assertEqual(reglas.settings({"reglas_maestro": {"sumar_lugares_60min": "prendido"}}), {"A": False, "B": True})
+        self.assertEqual(reglas.settings({}), {"A": False, "B": False, "C": False})
+        self.assertEqual(reglas.settings({"reglas_maestro": {"sumar_lugares_60min": "prendido"}}), {"A": False, "B": True, "C": False})
         for bad in ({"raro": "prendido"}, {"no_vender_subida_30d": True}, {"no_vender_subida_30d": "si"}):
             with self.assertRaises(ValueError):
                 reglas.settings({"reglas_maestro": bad})
@@ -136,6 +137,71 @@ class RuleBTests(unittest.TestCase):
         self.assertEqual(other.trader.prev_entry_side, m.trader.prev_entry_side)
 
 
+def daily(prices):
+    """``{fin de vela: cierre}`` con un precio por día a las 00:00 UTC (día 1 = ``prices[0]``)."""
+    return {(i + 1) * DAY: p for i, p in enumerate(prices)}
+
+
+class TendenciaTests(unittest.TestCase):
+    def test_flat_is_neutral_and_short_history_is_no_data(self):
+        t = reglas.Tendencia(daily([100.0] * 80))
+        self.assertIsNone(t.at(30 * DAY))                              # sin 50 días de media
+        self.assertEqual(t.at(79 * DAY), reglas.NEUTRO)
+
+    def test_rising_and_falling_cross_the_eight_percent_line(self):
+        up = reglas.Tendencia(daily([100.0] * 60 + [100.0 + i for i in range(1, 21)]))      # +9 % en 9 días... y sigue
+        self.assertEqual(up.at(79 * DAY), reglas.ALCISTA)
+        down = reglas.Tendencia(daily([100.0] * 60 + [100.0 - i for i in range(1, 21)]))
+        self.assertEqual(down.at(79 * DAY), reglas.BAJISTA)
+
+    def test_the_brake_holds_the_state_until_the_30_day_return_turns(self):
+        prices = [100.0] * 60 + [100.0 + i for i in range(1, 21)] + [119.0] * 25
+        t = reglas.Tendencia(daily(prices))
+        self.assertEqual(t.at(80 * DAY), reglas.ALCISTA)
+        self.assertEqual(t.at(104 * DAY), reglas.ALCISTA)             # ret30 todavía > 0 y precio > media: sigue alcista
+        t2 = reglas.Tendencia(daily(prices + [119.0] * 10))
+        self.assertEqual(t2.at(114 * DAY), reglas.NEUTRO)             # ret30 pasó a 0: vuelve a neutro
+
+    def test_it_never_reads_a_day_that_has_not_started(self):
+        base = [100.0] * 80
+        a = reglas.Tendencia(daily(base)).at(75 * DAY)
+        b = reglas.Tendencia(daily(base + [1000.0] * 30)).at(75 * DAY)
+        self.assertEqual(a, b)
+
+    def test_the_half_bet_factor(self):
+        self.assertEqual([reglas.media_apuesta(x) for x in (reglas.NEUTRO, reglas.ALCISTA, reglas.BAJISTA, None)], [0.5, 1.0, 1.0, 1.0])
+
+
+class RuleCTests(unittest.TestCase):
+    def opened_notional(self, c, state):
+        m = market(reglas_config(c=c))
+        m.trader._tendencia_at = lambda t_ms, state=state: state
+        m.looks(1, verdict=2)
+        self.assertEqual(len(m.trader.positions), 1)
+        return m.trader.positions[0].notional_usd
+
+    def test_neutral_enters_with_half_and_the_rest_with_the_full_size(self):
+        full = self.opened_notional("apagado", reglas.NEUTRO)
+        self.assertEqual(self.opened_notional("prendido", reglas.NEUTRO), full / 2)
+        for state in (reglas.ALCISTA, reglas.BAJISTA, None):
+            self.assertEqual(self.opened_notional("prendido", state), full, state)
+        self.assertEqual(self.opened_notional("apagado", reglas.NEUTRO), full)
+
+    def test_it_needs_the_analyst(self):
+        cfg = reglas_config(c="prendido")
+        cfg["analista"] = {"modo": "apagado"}
+        with self.assertRaises(qt.TraderError):
+            qt.Trader(cfg, "PF_ETHUSD", None, entry_threshold=0.5)
+
+    def test_the_look_shows_the_trend_and_the_factor_only_when_on(self):
+        m = market(reglas_config(c="prendido"))
+        m.trader._tendencia_at = lambda t_ms: reglas.NEUTRO
+        rules = decisions(m.looks(1, verdict=0))[0]["formula"]["reglas"]
+        self.assertEqual((rules["media_apuesta_neutro"], rules["tendencia"], rules["tamano_factor"]), (True, "neutro", 0.5))
+        out = decisions(market(reglas_config("prendido"), past=90.0).looks(1, verdict=0))[0]["formula"]["reglas"]
+        self.assertNotIn("media_apuesta_neutro", out)
+
+
 class RulesOffAreIdenticalToTodayTests(unittest.TestCase):
     def test_same_decisions_with_and_without_the_key(self):
         script = [2, 2, 0, 2, 2, -2, -2, 0, 2, 1, -1, -2, -2, 2, 2, 2]
@@ -153,8 +219,10 @@ class RulesOffAreIdenticalToTodayTests(unittest.TestCase):
 class EstrategiasTests(unittest.TestCase):
     def test_the_committed_variants_load_and_turn_on_only_their_rules(self):
         from balancita_engine import futures_estrategias as est
-        wanted = {"maestro-no-vender-en-subida": {"A": True, "B": False}, "maestro-sumar-lugares": {"A": False, "B": True},
-                  "maestro-dos-reglas": {"A": True, "B": True}}
+        wanted = {"maestro-no-vender-en-subida": {"A": True, "B": False, "C": False},
+                  "maestro-sumar-lugares": {"A": False, "B": True, "C": False},
+                  "maestro-dos-reglas": {"A": True, "B": True, "C": False},
+                  "maestro-media-apuesta-neutro": {"A": False, "B": False, "C": True}}
         for id, rules in wanted.items():
             cfg = est.cargar_estrategia(id)
             self.assertEqual(reglas.settings(cfg), rules, id)
@@ -162,7 +230,7 @@ class EstrategiasTests(unittest.TestCase):
     def test_the_knobs_reject_other_values_and_the_base_has_them_off(self):
         from balancita_engine import futures_estrategias as est
         base = est.cargar_snapshot()
-        self.assertEqual(reglas.settings(base["config"]), {"A": False, "B": False})
+        self.assertEqual(reglas.settings(base["config"]), {"A": False, "B": False, "C": False})
         overlay = {"id": "x", "nombre": "x", "descripcion": "x", "base_config_hash": base["config_hash"],
                    "cambios": {"reglas_maestro": {"sumar_lugares_60min": "tal vez"}}}
         with self.assertRaises(est.EstrategiaError):
