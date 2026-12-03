@@ -41,9 +41,8 @@ class PendingOverlayTest(unittest.TestCase):
         self.assertEqual(target["runtime"]["activation_request_sha256"], self.spec["sha256"])
 
     def test_the_rules_overlay_is_the_pending_request_and_turns_on_both_rules(self):
-        """Mac (develop): the request in ``qwen-live.json`` is the maestro rules overlay; it applies on the active Terminal config."""
-        spec = self.cfg["runtime"]["pending_config"]
-        self.assertEqual(spec["path"], "qwen-live-reglas.json")
+        """The maestro rules overlay (the Mac asks for it from its own config; the server's ``qwen-live.json`` does not) applies on the active Terminal config."""
+        spec = {"path": "qwen-live-reglas.json", "sha256": "b1255d4ace19ccac5e65d022b6a19b849ea4c3a41d4088c36c5efb599636dc6a"}
         with open(os.path.join(CONFIG_DIR, spec["path"]), "rb") as handle:
             raw = handle.read()
         self.assertEqual(hashlib.sha256(raw).hexdigest(), spec["sha256"])
