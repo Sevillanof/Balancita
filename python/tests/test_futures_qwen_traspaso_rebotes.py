@@ -16,7 +16,7 @@ class PendingOverlayTest(unittest.TestCase):
     def setUp(self):
         with open(os.path.join(CONFIG_DIR, "qwen-live.json"), encoding="utf-8") as handle:
             self.cfg = json.load(handle)
-        self.spec = self.cfg["runtime"]["pending_config"]
+        self.spec = {"path": "qwen-live-posiciones.json", "sha256": "f7f64f5c99974b8a0997133d74c27e349eaeb90781f0a35961b942ba7860d67e"}
         self.path = os.path.join(CONFIG_DIR, self.spec["path"])
         with open(self.path, "rb") as handle:
             self.raw = handle.read()
