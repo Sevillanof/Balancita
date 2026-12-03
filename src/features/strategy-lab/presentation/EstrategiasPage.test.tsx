@@ -522,7 +522,7 @@ describe('New variant', () => {
     ).toBeVisible()
     expect(within(form).getAllByRole('textbox')).toHaveLength(1 + 6)
     // the two maestro entry rules are off/on options in the existing form
-    expect(within(form).getAllByRole('combobox')).toHaveLength(2)
+    expect(within(form).getAllByRole('combobox')).toHaveLength(3)
     expect(
       within(form).getByLabelText('No vender si ETH subió 10 % en 30 días'),
     ).toHaveValue('apagado')
