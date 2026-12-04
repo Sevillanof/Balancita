@@ -526,7 +526,7 @@ describe('New variant', () => {
     ).toBeVisible()
     expect(within(form).getAllByRole('textbox')).toHaveLength(1 + 6)
     // the two maestro entry rules are off/on options in the existing form
-    expect(within(form).getAllByRole('combobox')).toHaveLength(3)
+    expect(within(form).getAllByRole('combobox')).toHaveLength(4)
     expect(
       within(form).getByLabelText('No vender si ETH subió 10 % en 30 días'),
     ).toHaveValue('apagado')
@@ -557,7 +557,8 @@ describe('New variant', () => {
       'Tamaño según volatilidad',
     ])
       expect(within(form).queryByLabelText(etiqueta)).toBeNull()
-    expect(within(form).queryByText('Posiciones')).toBeNull()
+    // la única perilla de «Posiciones» es sobre qué saldo se calcula; el cuánto y el cuántas siguen fijos
+    expect(within(form).getByLabelText('Tamaño calculado sobre')).toBeVisible()
     expect(within(form).getAllByRole('textbox')).toHaveLength(1 + 6)
     expect(form).toHaveTextContent(
       'El tamaño de cada posición es el de la Terminal y no cambia.',

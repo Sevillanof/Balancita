@@ -27,6 +27,8 @@ ENV, ENV_REBOTES = "QWEN_POSICIONES", "QWEN_REBOTES"
 DEFAULT_MAX = 1
 LIMIT = 3
 DEFAULT_FRACTION = 0.33
+BASES = ("saldo", "libre")
+DEFAULT_BASE = "saldo"
 DEFAULT_REBOTES = {"caida_pct": 5.0, "ventana_min": 60, "salida_min": 240, "enfriamiento_min": 240}
 REBOTE_REASON = "rebote"
 REBOTE_PRODUCT = "PF_ETHUSD"
@@ -50,22 +52,30 @@ def count(value, name="posiciones"):
 
 
 def settings(cfg):
-    """``{"max", "fraccion", "espera_min"}`` de una config. Sin la clave (o con max 1): una sola posición con todo el saldo."""
+    """``{"max", "fraccion", "espera_min", "base"}`` de una config. Sin la clave (o con max 1): una sola posición con todo el saldo.
+
+    ``base`` (3-dic-2026, pedido de Fran): ``saldo`` (el de siempre: ``fraccion`` del saldo TOTAL, el multiplicador del analista topado en
+    ×1 con varios lugares) o ``libre`` (``fraccion`` del saldo LIBRE = total menos lo comprometido, con el multiplicador completo).
+    Sin la clave es ``saldo`` y todo funciona exactamente como antes."""
     raw = (cfg or {}).get("posiciones")
     if raw is None:
-        return {"max": 1, "fraccion": 1.0, "espera_min": 0}
-    if not isinstance(raw, dict) or set(raw) - {"max", "fraccion", "espera_entre_entradas_min"}:
-        raise ValueError("posiciones: lleva 'max' y 'fraccion'")
+        return {"max": 1, "fraccion": 1.0, "espera_min": 0, "base": DEFAULT_BASE}
+    if not isinstance(raw, dict) or set(raw) - {"max", "fraccion", "espera_entre_entradas_min", "base"}:
+        raise ValueError("posiciones: lleva 'max', 'fraccion' y 'base'")
+    base = raw.get("base", DEFAULT_BASE)
+    if base not in BASES:
+        raise ValueError("posiciones.base: tiene que ser {}".format(" o ".join(BASES)))
     maximum = count(raw.get("max", DEFAULT_MAX), "posiciones.max")
     if maximum == 1:
-        return {"max": 1, "fraccion": 1.0, "espera_min": 0}
+        return {"max": 1, "fraccion": 1.0, "espera_min": 0, "base": DEFAULT_BASE}
     fraction = raw.get("fraccion", DEFAULT_FRACTION)
     if isinstance(fraction, bool) or not isinstance(fraction, (int, float)) or not 0 < fraction <= 1 / 1:
         raise ValueError("posiciones.fraccion: tiene que ser mayor que 0 y no más de 1")
     if fraction * maximum > 1.0 + 1e-9:
         raise ValueError("posiciones.fraccion: {} lugares de {} superan el saldo".format(maximum, fraction))
     return {"max": maximum, "fraccion": float(fraction), "espera_min": _integer(raw.get("espera_entre_entradas_min", 0),
-                                                                              "posiciones.espera_entre_entradas_min", 0, 1440)}
+                                                                              "posiciones.espera_entre_entradas_min", 0, 1440),
+                                                                              "base": base}
 
 
 def rebotes_of(cfg):
@@ -140,4 +150,7 @@ def describe(cfg):
     got, rebotes = settings(cfg), rebotes_of(cfg)
     if got["max"] == 1 and rebotes is None:
         return None
-    return {"max": got["max"], "fraccion": got["fraccion"], "rebotes": rebotes}
+    out = {"max": got["max"], "fraccion": got["fraccion"], "rebotes": rebotes}
+    if got["base"] != DEFAULT_BASE:                  # la clave solo aparece cuando cambia: lo de siempre se ve igual
+        out["base"] = got["base"]
+    return out
