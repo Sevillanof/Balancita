@@ -275,13 +275,25 @@ def rango(desde, hasta):
 
 
 def maestro_por_defecto():
-    """Ruta del maestro que usa ``config/qwen-live.json`` (``corta.maestro``). Con ``corta.pares`` vale el del último trimestre."""
+    """Ruta del maestro que usa la Terminal: ``config/terminal-activa.json`` (``config.corta.maestro``, la configuración activa) si existe; si no,
+    ``config/qwen-live.json`` (``corta.maestro``). Con ``corta.pares`` vale el del último trimestre."""
+    activa = os.path.join(ROOT, "config", "terminal-activa.json")
     config = os.path.join(ROOT, "config", "qwen-live.json")
-    try:
-        with open(config, encoding="utf-8") as handle:
-            spec = _dic(json.load(handle).get("corta"))
-    except (OSError, ValueError) as error:
-        raise PuenteError("no pude leer {}: {}".format(config, error)) from None
+    spec = None
+    if os.path.exists(activa):
+        try:
+            with open(activa, encoding="utf-8") as handle:
+                spec = _dic(_dic(json.load(handle).get("config")).get("corta"))
+            config = activa
+        except (OSError, ValueError):
+            spec = None
+    if not spec or not spec.get("maestro"):
+        config = os.path.join(ROOT, "config", "qwen-live.json")
+        try:
+            with open(config, encoding="utf-8") as handle:
+                spec = _dic(json.load(handle).get("corta"))
+        except (OSError, ValueError) as error:
+            raise PuenteError("no pude leer {}: {}".format(config, error)) from None
     if spec.get("pares"):
         from . import futures_qwen_corta
         spec = futures_qwen_corta.quarter_spec(spec, None)
@@ -756,7 +768,7 @@ def _parser():
     parser.add_argument("--salida", required=True, help="carpeta donde se escriben miradas.csv, operaciones.csv, LEEME.md y cobertura.md")
     parser.add_argument("--desde", default=DESDE_DEFECTO, help="AAAA-MM-DD (UTC); por defecto %(default)s y no puede ser anterior")
     parser.add_argument("--hasta", default=None, help="AAAA-MM-DD (UTC), incluye todo ese día; por defecto, sin tope")
-    parser.add_argument("--maestro", default=None, help="maestro a usar para «qué pesó»; por defecto el de config/qwen-live.json")
+    parser.add_argument("--maestro", default=None, help="maestro a usar para «qué pesó»; por defecto el de config/terminal-activa.json (o qwen-live.json)")
     return parser
 
 

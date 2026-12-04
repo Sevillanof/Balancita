@@ -442,12 +442,12 @@ class Archivos(PuenteCase):
         with self.assertRaises(puente.PuenteError):
             self.exportar(maestro=os.path.join(self.tmp, "no-esta.json"))
 
-    def test_maestro_por_defecto_es_el_de_la_config_viva(self):
+    def test_maestro_por_defecto_es_el_de_la_terminal_activa(self):
         ruta = puente.maestro_por_defecto()
         self.assertTrue(os.path.isfile(ruta), ruta)
         maestro, hash_ = puente.cargar_maestro(ruta)
-        cfg = json.loads(leer_texto(os.path.join(puente.ROOT, "config", "qwen-live.json")))
-        self.assertTrue(hash_.startswith(cfg["corta"]["maestro_hash"]))
+        cfg = json.loads(leer_texto(os.path.join(puente.ROOT, "config", "terminal-activa.json")))
+        self.assertTrue(hash_.startswith(cfg["config"]["corta"]["maestro_hash"]))
         self.assertIn("coeficientes", maestro)
 
 
