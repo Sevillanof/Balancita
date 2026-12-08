@@ -1,6 +1,6 @@
 #!/bin/bash
 # Daily consistent backup (VACUUM INTO: one read snapshot, never a raw file copy) of the live SQLite databases,
-# integrity_check on each copy, 7-day retention, then the Parquet export from the COPIES (never from the live DB).
+# integrity_check on each copy, 4-day retention (older days compressed), then the Parquet export from the COPIES (never from the live DB).
 # Runs as user balancita (balancita-respaldo.timer, 04:30 Europe/Madrid). Low priority.
 # Versioned in the repo (ops/vps/); installed at /usr/local/bin/balancita-respaldo.sh (see ops/vps/README.md).
 set -u
@@ -47,17 +47,20 @@ else
   prc=99
 fi
 
-# retention: remove backup day folders beyond the newest $KEEP_DAYS days (only inside $ROOT), and only when the Parquet export of this run is good
+# retention + compression (balancita-respaldo-compactar.sh): only when the Parquet export of this run is good. Days before today are
+# compressed (today's copy stays raw: the Parquet job and its hourly retry read it); folders older than $KEEP_DAYS days are removed
+# (by folder name, not mtime). BALANCITA_RETENCION_DRY=1 only lists what would be done (nothing is touched).
+COMPACTAR=${BALANCITA_COMPACTAR:-/usr/local/bin/balancita-respaldo-compactar.sh}
 if (( prc == 0 || prc == 3 )); then
-  viejas=$(find "$ROOT" -mindepth 1 -maxdepth 1 -type d -name '20??-??-??' -mtime +"$((KEEP_DAYS - 1))" | sort)
-  if [[ -n ${BALANCITA_RETENCION_DRY:-} ]]; then
-    log "retencion (simulacro, no se borra nada), carpetas que se borrarian: ${viejas:-ninguna}"
-  elif [[ -n $viejas ]]; then
-    log "retencion: borro ${viejas//$'\n'/ }"
-    find "$ROOT" -mindepth 1 -maxdepth 1 -type d -name '20??-??-??' -mtime +"$((KEEP_DAYS - 1))" -exec rm -rf {} + 2>>"$LOG"
+  if [[ -x $COMPACTAR ]]; then
+    out=$("$COMPACTAR" "$ROOT" "$KEEP_DAYS" ${BALANCITA_RETENCION_DRY:+simulacro} 2>&1); crc=$?
+    log "compactar rc=$crc: ${out//$'\n'/ | }"
+    (( crc == 0 )) || rc=1
+  else
+    log "aviso: falta $COMPACTAR; no se comprime ni se borran copias viejas"
   fi
 else
-  log "aviso: el Parquet de hoy no quedo bien (exit=$prc); no se borran copias viejas"
+  log "aviso: el Parquet de hoy no quedo bien (exit=$prc); no se comprime ni se borran copias viejas"
 fi
 log "fin respaldo rc=$rc"
 
