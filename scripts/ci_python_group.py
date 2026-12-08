@@ -19,7 +19,7 @@ import os
 import sys
 import unittest
 
-DEFAULT_WEIGHT = 30
+DEFAULT_WEIGHT = 3  # seconds; the unlisted modules measured 1-5 s (30 made the plan phantom-heavy)
 
 
 def walk(suite, out):

@@ -259,7 +259,7 @@ async function sampleResources() {
 }
 if (useGroups) {
   void sampleResources()
-  setInterval(() => void sampleResources(), 5_000).unref()
+  setInterval(() => void sampleResources(), 10_000).unref()
 }
 
 let shuttingDown = false
