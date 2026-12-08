@@ -51,9 +51,27 @@ jobs:
       # Server: typecheck and Vitest (includes no-real-orders). Temporary SQLite files only.
       - run: pnpm typecheck:server
       - run: pnpm test:server
-      # End to end: Playwright with mocked network responses (see e2e/screens.pw.ts).
-      # The integration spec starts the real gateway (needs the server deps above)
-      # and the strategy registry S (Python) with a throwaway database.
+
+  # End to end in its own job (it was 226 s of the 370 s of `node`, the longest
+  # path of the run). Same steps as before; the gateway integration spec needs the
+  # server deps and Python.
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: ${{ env.PNPM_VERSION }}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+          cache-dependency-path: |
+            pnpm-lock.yaml
+            server/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm --dir server install --frozen-lockfile
       - uses: actions/setup-python@v5
         with:
           python-version: ${{ env.PYTHON_VERSION }}
@@ -124,16 +142,17 @@ jobs:
   # green and the same test ids as one full discovery: same count,
   # same names, none lost and none run twice.
   python:
-    needs: python-tests
+    needs: [python-tests, e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
       PYTHONPATH: python
     steps:
-      - name: All groups must have passed
+      - name: All groups and the end-to-end job must have passed
         run: |
           [ "${{ needs.python-tests.result }}" = "success" ]
+          [ "${{ needs.e2e.result }}" = "success" ]
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:

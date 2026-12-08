@@ -24,9 +24,6 @@
     "retention:bench": "node --experimental-strip-types src/features/kraken-futures/retention-bench.ts"
   },
   "dependencies": {
-    "@fastify/cors": "^11.3.0",
-    "@google/genai": "^2.23.0",
-    "fast-xml-parser": "^5.11.1",
     "fastify": "^5.12.5",
     "ws": "8.21.3"
   },
