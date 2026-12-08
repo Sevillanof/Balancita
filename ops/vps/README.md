@@ -283,3 +283,11 @@ Deben aparecer solo `news_card_type`, `news_card_strength` y `news_card_directio
 ### Deshacer
 
 Con `NEWS_ENGINE=qwen`: quitar `NEWS_LEGACY_QUESTIONS`/`NEWS_CARD_SCOPE`/`NEWS_CARDS` del drop-in y reiniciar; las filas escritas quedan como historia (solo-agregar) y nada se migra. Para volver a las dos preguntas viejas conservando la ficha, dejar solo `Environment=NEWS_CARDS=1`; para apagar también la ficha, sacar las tres líneas. Las noticias que quedaron sin las dos preguntas viejas durante el modo solo-ficha no se las preguntan después de deshacer (fuera de la ventana de reintento se marcan `skipped_stale`), y `priority_v2` solo vuelve a ver noticias nuevas.
+
+## Actualizar solo el respaldo
+
+`actualizar-respaldo-servidor.sh` trae `main` al servidor, instala `balancita-respaldo.sh` y `balancita-respaldo-compactar.sh` y hace un ensayo (simulacro) de la compresión. No reinicia balancita ni toca la web; se frena si llegan archivos fuera de `ops/vps/`. La compresión real corre sola a las 04:30 (Madrid).
+
+```
+git fetch origin main && git show origin/main:ops/vps/actualizar-respaldo-servidor.sh | ssh root@13.140.202.221 'bash -s'
+```
