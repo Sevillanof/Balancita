@@ -99,7 +99,7 @@ class ListarTests(Servidor):
         self.assertEqual(por_clave["wake.flat_every_min"]["paso"], 5)
         self.assertIsNone(por_clave["guardrails.stop_sigma_24h"]["valor_actual"])
         self.assertTrue(por_clave["guardrails.stop_sigma_24h"]["admite_null"])
-        self.assertFalse([clave for clave in por_clave if clave.startswith(("posiciones.", "analista."))])   # el tamaño es fijo, como la Terminal
+        self.assertFalse([clave for clave in por_clave if clave.startswith(("posiciones.", "analista.")) and clave != "posiciones.base"])   # el tamaño es fijo, como la Terminal
         self.assertNotIn("incluir_reserva", json.dumps(out))
 
     def test_lists_the_overlay_files_with_their_knob_changes(self):

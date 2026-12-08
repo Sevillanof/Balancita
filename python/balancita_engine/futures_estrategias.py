@@ -44,6 +44,7 @@ PERILLAS_PERMITIDAS = {
     "rebotes.ventana_min": ("int", 5, 1440),
     "rebotes.salida_min": ("int", 5, 2880),
     "rebotes.enfriamiento_min": ("int", 0, 2880),
+    "posiciones.base": ("base", None, None),                # tamaño sobre el saldo TOTAL (hoy) o el LIBRE; el % de cada lugar no cambia
     "reglas_maestro.no_vender_subida_30d": ("onoff", None, None),   # regla A: sin ventas si ETH subió 10 % o más en 30 días (valores fijos)
     "reglas_maestro.media_apuesta_neutro": ("onoff", None, None),   # regla C: mitad del tamaño con la tendencia D1 en neutro (valores fijos)
     "reglas_maestro.sumar_lugares_60min": ("onoff", None, None),    # regla B: 2.º y 3.er lugar con la señal fuerte, a 60 min del anterior
@@ -52,6 +53,7 @@ PERILLAS_PERMITIDAS = {
 # invierte por posición (``posiciones.fraccion`` del saldo actual), cuántas a la vez (``posiciones.max``), la espera entre entradas, el
 # tamaño por volatilidad (``analista.modo``), la cuenta, el nocional y el apalancamiento. Ninguna es perilla: el backtest dimensiona
 # SIEMPRE como la Terminal activa (el snapshot) y una variante que las nombre se rechaza como cualquier clave no permitida.
+# (``posiciones.base`` sí es perilla: elige sobre qué saldo se calcula ese tamaño, no cuánto ni cuántas.)
 REGLAS_DE_INVERSION_FIJAS = ("posiciones.max", "posiciones.fraccion", "posiciones.espera_entre_entradas_min", "analista.modo",
                              "cuenta", "notional_usd", "leverage")
 
@@ -132,6 +134,8 @@ def _validar_valor(clave, valor, id):
             malo = "tiene que ser un número" + (" o null" if tipo == "float?" else "")
         elif not low < valor <= high:
             malo = "tiene que ser mayor que {} y no más de {}".format(low, high)
+    elif tipo == "base" and valor not in posiciones.BASES:
+        malo = "tiene que ser uno de: {}".format(", ".join(posiciones.BASES))
     elif tipo == "enum" and valor not in analista.MODES:
         malo = "tiene que ser uno de: {}".format(", ".join(analista.MODES))
     if malo:

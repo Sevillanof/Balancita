@@ -77,6 +77,13 @@ export const PERILLAS: Perilla[] = [
     paso: null,
   },
   {
+    clave: 'posiciones.base',
+    tipo: 'opcion',
+    valor_actual: 'saldo',
+    admite_null: false,
+    opciones: ['saldo', 'libre'],
+  },
+  {
     clave: 'reglas_maestro.no_vender_subida_30d',
     tipo: 'opcion',
     valor_actual: 'apagado',

@@ -153,11 +153,12 @@ describe('knob helpers', () => {
     expect(perillasEditables(todas).map((p) => p.clave)).toEqual(
       PERILLAS.map((p) => p.clave),
     )
+    // solo ``posiciones.base`` (sobre qué saldo se calcula) es perilla; cuánto y cuántas siguen fijas
     expect(
-      perillasEditables(todas).filter((p) =>
-        /^(posiciones|analista)\./.test(p.clave),
-      ),
-    ).toEqual([])
+      perillasEditables(todas)
+        .filter((p) => /^(posiciones|analista)\./.test(p.clave))
+        .map((p) => p.clave),
+    ).toEqual(['posiciones.base'])
   })
 
   it('groups the knobs the way the form shows them and keeps unknown ones', () => {
@@ -168,6 +169,7 @@ describe('knob helpers', () => {
     expect(grupos.map((g) => g.grupo)).toEqual([
       'Salidas',
       'Ritmo',
+      'Posiciones',
       'Entradas',
       'Rebotes',
       'Otras',
