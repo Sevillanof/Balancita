@@ -206,8 +206,8 @@
   "runtime": {
     "opinion_enabled": false,
     "pending_config": {
-      "path": "qwen-live-posiciones.json",
-      "sha256": "f7f64f5c99974b8a0997133d74c27e349eaeb90781f0a35961b942ba7860d67e"
+      "path": "qwen-live-maestro-largo.json",
+      "sha256": "37017cd370d6d1f7924456fd3970df29237b50ef433c1387986804258083971d"
     },
     "concurrent_orders": true,
     "skip_entry_reason": true
