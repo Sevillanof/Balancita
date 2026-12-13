@@ -1,6 +1,9 @@
-import LaboratoryPage from './LaboratoryPage.tsx'
+import { lazy, Suspense } from 'react'
 import { sectionForPath } from './app-routes.ts'
 import TerminalEntry from './TerminalEntry.tsx'
+
+// Estrategias loads only when that route is opened: the Terminal (landing page) no longer carries its code.
+const LaboratoryPage = lazy(() => import('./LaboratoryPage.tsx'))
 
 /**
  * Two screens: the Kraken futures paper terminal (also the landing page) and
@@ -8,6 +11,10 @@ import TerminalEntry from './TerminalEntry.tsx'
  */
 export default function App() {
   if (sectionForPath(window.location.pathname) === 'estrategias')
-    return <LaboratoryPage />
+    return (
+      <Suspense fallback={null}>
+        <LaboratoryPage />
+      </Suspense>
+    )
   return <TerminalEntry />
 }

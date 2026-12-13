@@ -21,9 +21,9 @@ describe('App routing', () => {
     },
   )
 
-  it('renders the strategy laboratory at /estrategias', () => {
+  it('renders the strategy laboratory at /estrategias', async () => {
     window.history.pushState({}, '', '/estrategias')
     render(<App />)
-    expect(screen.getByText('strategy laboratory')).toBeVisible()
+    expect(await screen.findByText('strategy laboratory')).toBeVisible()
   })
 })
