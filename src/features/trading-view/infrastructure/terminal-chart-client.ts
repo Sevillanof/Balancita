@@ -1,6 +1,7 @@
 import { productQuery } from '../../connected-trading/infrastructure/terminal-stream-client.ts'
 import { useEffect, useState } from 'react'
 import { record } from '../../../shared/wire/decode.ts'
+import { visibleInterval } from '../../../shared/visible-interval.ts'
 
 /** Timeframes the chart offers, in ms. */
 export const CHART_TIMEFRAMES = [
@@ -176,10 +177,10 @@ export function useTerminalChart(
       }
     }
     void load()
-    const timer = setInterval(() => void load(), refreshMs)
+    const stop = visibleInterval(() => void load(), refreshMs)
     return () => {
       cancelled = true
-      clearInterval(timer)
+      stop()
       controller?.abort()
     }
   }, [apiBase, intervalMs, enabled, refreshMs, product, limit])

@@ -6,6 +6,7 @@ import HealthIndicator, {
 } from '../features/observability/presentation/HealthIndicator.tsx'
 import SystemUsageChip from './SystemUsageChip.tsx'
 import { flowStatus, type FlowLevel } from './terminal-flow.ts'
+import { visibleInterval } from '../shared/visible-interval.ts'
 
 const HEALTH_POLL_MS = 10_000
 
@@ -82,10 +83,10 @@ export default function AppStatusChips({
             setHealth({ reachable: false, processes: null, quoteAgeMs: null })
         })
     void load()
-    const timer = setInterval(load, HEALTH_POLL_MS)
+    const stop = visibleInterval(load, HEALTH_POLL_MS)
     return () => {
       cancelled = true
-      clearInterval(timer)
+      stop()
     }
   }, [apiBase, ownHealth])
   const flow = override

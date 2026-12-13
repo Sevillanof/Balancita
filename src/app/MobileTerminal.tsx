@@ -21,6 +21,7 @@ import type { QwenTrade, QwenTradesSource } from './useQwenTrades.ts'
 import { useQwenAccount } from './useQwenAccount.ts'
 import type { QwenSource } from './useQwenDecisions.ts'
 import { summarizeUsage } from './system-usage.ts'
+import { visibleInterval } from '../shared/visible-interval.ts'
 
 type Tab = 'ops' | 'news' | 'decisions' | 'status'
 
@@ -508,10 +509,10 @@ function useServerLine(apiBase: string): string | null {
       }
     }
     void load()
-    const timer = setInterval(() => void load(), 10_000)
+    const stop = visibleInterval(() => void load(), 10_000)
     return () => {
       controller.abort()
-      clearInterval(timer)
+      stop()
     }
   }, [apiBase])
   return line

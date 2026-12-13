@@ -6,6 +6,7 @@ import {
   waitReason,
 } from './qwen-wait-reason.ts'
 import { QWEN_RUNTIME } from '../features/observability/presentation/latest-decision.ts'
+import { visibleInterval } from '../shared/visible-interval.ts'
 
 export const QWEN_STRATEGY_ID = 'qwen'
 const POLL_MS = 15_000
@@ -184,10 +185,10 @@ export function useQwenDecisions(
       }
     }
     void load()
-    const timer = setInterval(() => void load(), POLL_MS)
+    const stop = visibleInterval(() => void load(), POLL_MS)
     return () => {
       controller.abort()
-      clearInterval(timer)
+      stop()
     }
   }, [product, enabled])
   return enabled && read && read.product === product
