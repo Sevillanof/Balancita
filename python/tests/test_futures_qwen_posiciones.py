@@ -85,9 +85,9 @@ def opened(events):
 
 class SettingsTests(unittest.TestCase):
     def test_defaults_and_validation(self):
-        self.assertEqual(pos.settings({}), {"max": 1, "fraccion": 1.0, "espera_min": 0})
+        self.assertEqual(pos.settings({}), {"max": 1, "fraccion": 1.0, "espera_min": 0, "base": "saldo"})
         self.assertEqual(pos.settings({"posiciones": {"max": 3, "fraccion": 0.33}})["max"], 3)
-        self.assertEqual(pos.settings({"posiciones": {"max": 1}}), {"max": 1, "fraccion": 1.0, "espera_min": 0})
+        self.assertEqual(pos.settings({"posiciones": {"max": 1}}), {"max": 1, "fraccion": 1.0, "espera_min": 0, "base": "saldo"})
         for bad in ({"max": 4}, {"max": 0}, {"max": 3, "fraccion": 0.5}, {"max": 3, "raro": 1}, {"max": True}):
             with self.assertRaises(ValueError):
                 pos.settings({"posiciones": bad})

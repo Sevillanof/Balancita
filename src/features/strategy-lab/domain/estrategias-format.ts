@@ -69,6 +69,10 @@ const META: Record<string, Meta> = {
     unidad: '%',
     divisor: 0.01,
   },
+  'posiciones.base': {
+    etiqueta: 'Tamaño calculado sobre',
+    grupo: 'Posiciones',
+  },
   'posiciones.espera_entre_entradas_min': {
     etiqueta: 'Espera entre entradas',
     grupo: 'Posiciones',
@@ -126,6 +130,8 @@ const OPCIONES: Record<string, string> = {
   prendido: 'Prendido',
   suave: 'Suave',
   fuerte: 'Fuerte',
+  saldo: 'Saldo total',
+  libre: 'Saldo libre',
 }
 
 const limpiar = (valor: number) => Math.round(valor * 1e9) / 1e9
@@ -144,7 +150,7 @@ export const etiquetaOpcion = (opcion: string) => OPCIONES[opcion] ?? opcion
  * position, how many at once, the wait between entries and the volatility sizing. The server no longer lists them as knobs; this
  * keeps the form from offering them even if a server from before the rule still does.
  */
-const REGLAS_DE_INVERSION_FIJAS = /^(posiciones|analista)\./
+const REGLAS_DE_INVERSION_FIJAS = /^(posiciones\.(?!base$)|analista\.)/
 
 export const perillasEditables = (perillas: Perilla[]): Perilla[] =>
   perillas.filter((perilla) => !REGLAS_DE_INVERSION_FIJAS.test(perilla.clave))

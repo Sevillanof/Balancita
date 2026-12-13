@@ -666,7 +666,10 @@ class Trader:
             self.rebotes = posiciones.rebotes_of(cfg)
         except ValueError as error:
             raise TraderError(str(error)) from error
-        self.max_positions, self.fraction = places["max"], places["fraccion"]
+        self.max_positions, self.fraction, self.base = places["max"], places["fraccion"], places["base"]
+        if self.base == "libre" and cfg.get("cuenta") != "entera":
+            raise TraderError("posiciones.base libre: el saldo libre solo existe con cuenta entera.")
+        self.sizing_note = None           # base, saldo libre y tamaño de la última entrada (para el auditor); nada lo lee para decidir
         if self.max_positions > 1 and cfg.get("decide_by") != "formula":
             raise TraderError("Varias posiciones solo existen cuando decide la fórmula (decide_by: formula).")
         if self.rebotes is not None and self.max_positions == 1:
@@ -1448,12 +1451,18 @@ class Trader:
             stop_px = last * (1 - stop_pct) if side == "LONG" else last * (1 + stop_pct)
         entry = entry_fill(D(repr(last)), side, self.product)
         mult = D(str(analista.multiplier(self.cfg, self.movement, t_ms)))
-        # Several places: each one takes ``fraccion`` (33 %) of the account balance at this moment; with one place, all of it as always.
-        share = self.notional if self.max_positions == 1 else self.notional * D(str(self.fraction))
-        # tope-por-lugar: with several places the analista may only SHRINK a position (flojo x0.5); fuerte x1.5 is capped at one
-        # place (balance x ``fraccion``), so ``max`` places always fit. One place keeps the multiplier (the free balance caps it).
-        if self.max_positions > 1 and mult > 1:
-            mult = D(1)
+        free_before = self.notional - self.committed_usd()
+        if self.base == "libre":
+            # base libre: each place takes ``fraccion`` of the FREE balance (total minus what is committed) and the analista keeps its full
+            # multiplier (calma 0,5 / movimiento 1,5): the free balance already keeps the account from being overspent.
+            share = max(free_before, D(0)) * D(str(self.fraction))
+        else:
+            # Several places: each one takes ``fraccion`` (33 %) of the account balance at this moment; with one place, all of it as always.
+            share = self.notional if self.max_positions == 1 else self.notional * D(str(self.fraction))
+            # tope-por-lugar: with several places the analista may only SHRINK a position (flojo x0.5); fuerte x1.5 is capped at one
+            # place (balance x ``fraccion``), so ``max`` places always fit. One place keeps the multiplier (the free balance caps it).
+            if self.max_positions > 1 and mult > 1:
+                mult = D(1)
         if self.reglas["C"] and reason != posiciones.REBOTE_REASON and reason != "noticias":
             # Regla C (media apuesta en neutro): solo el maestro; encima del tamaño de arriba. Sin dato de tendencia no achica.
             mult = mult * D(str(reglas.media_apuesta(self._tendencia_at(t_ms))))
@@ -1470,6 +1479,8 @@ class Trader:
                 qty = notional / entry
         else:
             qty = notional / entry
+        if self.base == "libre":
+            self.sizing_note = {"base": "libre", "libre_antes_usd": str(free_before), "tamano_factor": str(mult), "notional_usd": str(notional)}
         if maker and self.entry_maker is not None:
             # Entrada maker: la orden queda esperando al cierre de esta vela; la posición nace cuando se llena (o con el respaldo).
             self.pending_entry = {"side": side, "t0": t_ms, "limit": repr(last), "entry_p": probability, "entry_reason": reason,
@@ -1783,8 +1794,12 @@ class Trader:
 
     def positions_summary(self):
         """What the places look like now: open, maximum, committed money and the balance they share."""
-        return {"abiertas": len(self.positions), "max": self.max_positions, "usado_usd": str(self.committed_usd()),
-                "saldo_usd": str(self.notional), "fraccion": self.fraction}
+        out = {"abiertas": len(self.positions), "max": self.max_positions, "usado_usd": str(self.committed_usd()),
+               "saldo_usd": str(self.notional), "fraccion": self.fraction}
+        if self.base == "libre":                  # solo aparece con la base nueva: lo de siempre se ve igual
+            out["base"] = "libre"
+            out["ultima_entrada"] = self.sizing_note
+        return out
 
     # ---- the rebound expert
 
