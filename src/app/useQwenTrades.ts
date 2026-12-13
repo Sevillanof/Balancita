@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { record } from '../shared/wire/decode.ts'
+import { visibleInterval } from '../shared/visible-interval.ts'
 
 const POLL_MS = 15_000
 
@@ -429,10 +430,10 @@ export function useQwenTrades(
       }
     }
     void load()
-    const timer = setInterval(() => void load(), POLL_MS)
+    const stop = visibleInterval(() => void load(), POLL_MS)
     return () => {
       controller.abort()
-      clearInterval(timer)
+      stop()
     }
   }, [product, enabled])
   return enabled && read && read.product === product

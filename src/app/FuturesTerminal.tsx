@@ -15,6 +15,7 @@ import type { TerminalBootstrap } from '../features/connected-trading/infrastruc
 import { useTerminalStream } from './useTerminalStream.ts'
 import { projectTerminalQuote } from './terminal-market.ts'
 import AppStatusChips from './AppStatusChips.tsx'
+import { visibleInterval } from '../shared/visible-interval.ts'
 import AccountBalance from './AccountBalance.tsx'
 import TerminalDecisions from './TerminalDecisions.tsx'
 import { decisionView } from './terminal-decision-view.ts'
@@ -328,10 +329,10 @@ export default function FuturesTerminal({
           if (!cancelled) setProcessHealth(null)
         })
     void load()
-    const timer = setInterval(load, 10_000)
+    const stop = visibleInterval(load, 10_000)
     return () => {
       cancelled = true
-      clearInterval(timer)
+      stop()
     }
   }, [bootstrap.mode, apiBase])
   const flowInputs = {

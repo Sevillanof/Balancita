@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { record } from '../shared/wire/decode.ts'
 import { number, summarizeUsage } from './system-usage.ts'
+import { visibleInterval } from '../shared/visible-interval.ts'
 
 const POLL_MS = 5_000
 
@@ -45,15 +46,15 @@ export default function SystemUsageChip({ apiBase }: { apiBase: string }) {
       }
     }
     void load()
-    const timer = setInterval(() => {
+    const stop = visibleInterval(() => {
       void load()
     }, POLL_MS)
-    const clock = setInterval(() => setNow(Date.now()), 1000)
+    const stopClock = visibleInterval(() => setNow(Date.now()), 1000)
     return () => {
       cancelled = true
       controller?.abort()
-      clearInterval(timer)
-      clearInterval(clock)
+      stop()
+      stopClock()
     }
   }, [apiBase])
   const current = result?.base === apiBase ? result : undefined

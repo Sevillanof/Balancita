@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { qwenAccount, type QwenAccount } from './account-balance.ts'
+import { visibleInterval } from '../shared/visible-interval.ts'
 
 const POLL_MS = 15_000
 
@@ -20,10 +21,10 @@ export function useQwenAccount(): QwenAccount | null {
       }
     }
     void load()
-    const timer = setInterval(() => void load(), POLL_MS)
+    const stop = visibleInterval(() => void load(), POLL_MS)
     return () => {
       controller.abort()
-      clearInterval(timer)
+      stop()
     }
   }, [])
   return account
