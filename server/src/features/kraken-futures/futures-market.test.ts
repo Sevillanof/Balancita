@@ -137,6 +137,35 @@ describe('Kraken Futures market decoding', () => {
     ).toThrow(/seq/)
   })
 
+  it('keeps Kraken partial liquidations instead of dropping the trade or the snapshot', () => {
+    const recovered = parseTradeSnapshot(
+      decodeProviderJson(
+        '{"feed":"trade_snapshot","product_id":"PF_XBTUSD","trades":[{"feed":"trade","product_id":"PF_XBTUSD","uid":"a","side":"sell","type":"fill","seq":7,"time":1700000000000,"qty":0.0001,"price":1},{"feed":"trade","product_id":"PF_XBTUSD","uid":"b","side":"buy","type":"partial liquidation","seq":8,"time":1700000000001,"qty":0.2,"price":1}]}',
+      ),
+      { receivedAt: 1, epoch: 1 },
+    )
+    expect(recovered.map(({ tradeType }) => tradeType)).toEqual([
+      'fill',
+      'partial liquidation',
+    ])
+    expect(() =>
+      parseTradeMessage(
+        {
+          feed: 'trade',
+          product_id: 'PF_XBTUSD',
+          uid: 'x',
+          side: 'buy',
+          type: 'something new',
+          seq: 1,
+          time: 1,
+          qty: 1,
+          price: 1,
+        },
+        { receivedAt: 1, epoch: 1 },
+      ),
+    ).toThrow(/classification/)
+  })
+
   it('sorts large book prices exactly across mixed decimal precision', () => {
     const book = parseBookMessage(
       {

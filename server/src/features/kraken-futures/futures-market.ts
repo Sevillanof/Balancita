@@ -285,7 +285,10 @@ export interface TradeEvent extends MarketEnvelope {
   readonly type: 'trade'
   readonly uid: string
   readonly side: 'buy' | 'sell'
-  readonly tradeType: 'fill' | 'liquidation' | 'termination' | 'block'
+  // Kraken also sends `partial liquidation` (a position it closes only in part);
+  // it is a liquidation like any other and must not drop the trade.
+  readonly tradeType:
+    'fill' | 'liquidation' | 'partial liquidation' | 'termination' | 'block'
   readonly quantityBtc: string
   readonly priceUsd: string
   readonly recovered: boolean
@@ -377,7 +380,13 @@ export function parseTradeMessage(
   if (item.side !== 'buy' && item.side !== 'sell')
     throw new TypeError('Trade aggressor side is invalid.')
   if (
-    !['fill', 'liquidation', 'termination', 'block'].includes(String(item.type))
+    ![
+      'fill',
+      'liquidation',
+      'partial liquidation',
+      'termination',
+      'block',
+    ].includes(String(item.type))
   )
     throw new TypeError('Trade classification is invalid.')
   return {
