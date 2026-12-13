@@ -1,0 +1,12 @@
+{
+  "schema": "balancita-qwen-flow-transition.v1",
+  "base_config_hash": "37f572a841d35a7b7a8d01569378c508c6bcd9c8a4a6a2adb96e5d1097eade07",
+  "changes": {
+    "note": "Maestro nuevo entrenado con historia larga (ajuste hasta el 19-abr-2026, antes de la reserva) y SIN portero (13-dic-2026, pedido de Fran): el voto del portero acompaña al maestro y se entra cuando el maestro está fuerte (±2), como lo midió la investigación (analisis/entrenamiento-maestro-portero-13dic). Traspaso plano: no se abren operaciones nuevas hasta que cierren las abiertas con sus reglas normales; después se cambia conservando cuenta, saldo e historial.",
+    "corta": {
+      "maestro": "candidates/maestro-eth-larga-20260417.json",
+      "maestro_hash": "06f122e9f217",
+      "portero_modo": "acompana"
+    }
+  }
+}
