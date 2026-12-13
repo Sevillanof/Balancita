@@ -2063,7 +2063,11 @@ def validate_activation(cfg, *, now_ms):
     if not noticias.priority_enabled(cfg):
         return
     validate_priority_config(cfg)
-    spec = (cfg.get("corta") or {}).get("portero_autonomo")
+    corta_spec = cfg.get("corta") or {}
+    spec = corta_spec.get("portero_autonomo")
+    if spec is None and corta_spec.get("portero_modo") == "acompana":
+        _validate_sin_portero(cfg, now_ms=now_ms)
+        return
     if not isinstance(spec, dict):
         raise qt.TraderError("No se activa el flujo nuevo: falta entrenar y declarar el Portero autónomo.")
     from . import futures_qwen_corta as corta
@@ -2081,6 +2085,22 @@ def validate_activation(cfg, *, now_ms):
             or keeper.get("funding_model") != qt.exact_funding.EXACT_MODEL
             or provenance.get("funding_model") != qt.exact_funding.EXACT_MODEL):
         raise qt.TraderError("No se activa el flujo nuevo sin el funding absoluto y las etiquetas corregidas.")
+
+
+def _validate_sin_portero(cfg, *, now_ms):
+    """Camino «sin portero» (``corta.portero_modo: acompana``): no hay modelo de portero que validar; el maestro tiene que haberse
+    ajustado antes de la reserva y antes de ahora, con etiquetas que terminan antes de su corte."""
+    from . import futures_qwen_corta as corta
+    if cfg.get("funding_model") != qt.exact_funding.EXACT_MODEL:
+        raise qt.TraderError("No se activa el flujo nuevo sin el funding absoluto.")
+    teacher, _ = corta.formulas(cfg, now_ms)
+    provenance = teacher.get("provenance") or {}
+    cutoff = provenance.get("fit_until_ms")
+    last_label = provenance.get("last_label_end_ms")
+    if type(cutoff) is not int or cutoff > qt.load_holdout_ms() or cutoff > now_ms:
+        raise qt.TraderError("No se activa el flujo nuevo: el maestro no declara un corte de ajuste válido, anterior a la reserva.")
+    if type(last_label) is not int or not 0 < last_label < cutoff:
+        raise qt.TraderError("No se activa el flujo nuevo: las etiquetas del maestro no terminan antes de su corte.")
 
 
 def _run_live_owner(args, cfg, db_path, cache_dir, store, provider):

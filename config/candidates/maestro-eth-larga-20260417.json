@@ -1,0 +1,67 @@
+{
+ "ajuste": {
+  "acierto_signo": 0.5399,
+  "desde": "2022-09-01",
+  "flojo_share": 0.5,
+  "fotos": 31716,
+  "fuerte_share": 0.2,
+  "hasta": "2026-04-17",
+  "l2": 10.0,
+  "productos": [
+   "PF_ETHUSD"
+  ]
+ },
+ "coeficientes": {
+  "area_out": -0.024912,
+  "area_signed": 0.032796,
+  "move15_n": -0.02459,
+  "pos24": -0.055877,
+  "pos7": -0.067867,
+  "ret_1h": -0.016021,
+  "ret_24h": -0.161463,
+  "ret_4h": 0.015066,
+  "ret_7d": -0.026438,
+  "since_diff": -0.115074,
+  "strength": 0.029863,
+  "z_1h": 0.010542,
+  "z_24h": 0.162508,
+  "z_4h": 0.00932,
+  "z_7d": 0.066396
+ },
+ "nota": "Maestro «largo» (receta A, 13-dic-2026): misma fórmula de siempre (logística sin intercepto, 15 datos, L2 = 10, signo del movimiento a 12 h), entrenada con fotos de ETH cada hora desde el 2022-09-01; la última etiqueta termina 36 h antes del 19-abr-2026 (inicio de la reserva). Medido en 9 trimestres contra la receta de 92 días y en la Terminal oficial 2-nov → 3-dic: analisis/entrenamiento-maestro-portero-13dic/ (archivos del proyecto). Se usa SIN portero (portero_modo acompana).",
+ "plazo_min": 720,
+ "provenance": {
+  "fit_until_ms": 1776556800000,
+  "fotos": "ETH cada hora 2022-09-01 → 2026-04-17",
+  "historical_exploration": false,
+  "last_label_end_ms": 1776427200000,
+  "receta": "larga",
+  "target": "direction_12h"
+ },
+ "regla_paper": {
+  "ejecucion": "el coordinador aplica las reglas de entrada y salida; este archivo no las fija",
+  "rol": "solo predicción de dirección a 12 h"
+ },
+ "schema": "balancita-qwen-lora-maestro.v1",
+ "sd": {
+  "area_out": 3.61617652,
+  "area_signed": 0.37206114,
+  "move15_n": 0.94867301,
+  "pos24": 0.52017723,
+  "pos7": 0.52925054,
+  "ret_1h": 0.00680356,
+  "ret_24h": 0.03365343,
+  "ret_4h": 0.01356043,
+  "ret_7d": 0.08891415,
+  "since_diff": 13.52564083,
+  "strength": 0.88819746,
+  "z_1h": 0.9935154,
+  "z_24h": 0.89081747,
+  "z_4h": 0.95469285,
+  "z_7d": 1.01453568
+ },
+ "umbrales": {
+  "flojo": 0.129093,
+  "fuerte": 0.220283
+ }
+}
