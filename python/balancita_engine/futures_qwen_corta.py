@@ -87,11 +87,20 @@ def _verified_formula(spec, name, loader, hasher):
     return cached
 
 
+PORTERO_ACOMPANA = "acompana"
+
+
+def acompana(spec):
+    """``True`` si la config corre SIN portero: el voto del portero simplemente sigue el lado del maestro. Solo vale sin
+    ``portero_autonomo`` (un modelo declarado manda siempre)."""
+    return spec.get("portero_modo") == PORTERO_ACOMPANA and spec.get("portero_autonomo") is None
+
+
 def formulas(cfg, t_ms=None):
     """``(maestro, portero_legacy_o_None)`` verificados por hash; en modo autónomo nunca carga el portero viejo.
     ``corta.pares`` elige el maestro/par del trimestre de ``t_ms``."""
     spec = quarter_spec(cfg.get("corta") or {}, t_ms)
-    autonomous = spec.get("portero_autonomo") is not None or noticias.priority_enabled(cfg)
+    autonomous = spec.get("portero_autonomo") is not None or noticias.priority_enabled(cfg) or acompana(spec)
     out = []
     for name, loader, hasher in (("maestro", maestro.load, maestro.teacher_hash), ("portero", portero.load, portero.portero_hash)):
         if name == "portero" and autonomous:
@@ -130,6 +139,13 @@ def _keeper_vote(trader, keeper, row, facts, score, t_ms):
         from . import futures_qwen_independent_gate
         vote = futures_qwen_independent_gate.read(spec, maestro.flat_facts(facts), at_ms=t_ms)
         return vote["side"] != 0, vote["support"][vote["chosen"]], vote
+    if acompana(trader.cfg.get("corta") or {}):
+        # Sin portero: el voto es el lado del maestro (como lo midió la investigación). No hay modelo: sin hash ni fecha de ajuste,
+        # y el apoyo es 1 para el lado elegido (no es una probabilidad de ganancia).
+        side = 1 if score > 0 else -1 if score < 0 else 0
+        chosen = {1: "LARGO", -1: "CORTO", 0: "ESPERAR"}[side]
+        support = {name: 1.0 if name == chosen else 0.0 for name in ("LARGO", "CORTO", "ESPERAR")}
+        return side != 0, 1.0, {"side": side, "chosen": chosen, "support": support, "modo": PORTERO_ACOMPANA}
     if keeper is not None:
         yes, support = portero.verdict(keeper, row, score)
         return yes, support, None
@@ -224,7 +240,10 @@ def lines(trader, t_ms, sg, reasons):
                    "n/d" if hit is None else qt.es(hit * 100, 0), WORDS[v], qt.es(s, 2, True),
                    qt.es(teacher["umbrales"]["flojo"], 2), qt.es(teacher["umbrales"]["fuerte"], 2)))
     in_position = trader.position is not None
-    if r.get("portero_autonomo") is not None:
+    if (r.get("portero_autonomo") or {}).get("modo") == PORTERO_ACOMPANA:
+        keeper_line = "2. Sin portero: el voto acompaña al maestro ({}); no hay modelo ni probabilidad de ganancia.".format(
+            r["portero_autonomo"]["chosen"])
+    elif r.get("portero_autonomo") is not None:
         keeper_line = "2. Portero autónomo: {} a 12 h; apoyo de clasificación {}, no probabilidad de ganancia.".format(
             r["portero_autonomo"]["chosen"], qt.es(r["portero_p"], 2))
     elif keeper is None:
